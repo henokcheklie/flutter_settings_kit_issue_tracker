@@ -6,7 +6,7 @@ This repository is used for filing issues, bugs, and feature requests for [`flut
 
 ![Pub Version](https://img.shields.io/pub/v/flutter_settings_kit)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
-
+Persisted theme, locale, text scale, and app-settings primitives for Flutter, built on `material_ui` and with **no dependency** on any state-management framework. Stop re-implementing theme/language switching by hand in every app.
 Persisted theme, locale, text scale, and app-settings primitives for Flutter — with **zero forced dependencies** on any state-management framework. Stop re-implementing theme/language switching by hand in every app.
 
 ## Table of contents
@@ -37,14 +37,18 @@ Persisted theme, locale, text scale, and app-settings primitives for Flutter —
 - **App info:** cached app name/version/build number (via `package_info_plus`) plus the current platform, with zero extra dependency for the platform part.
 - **A generic `SettingController<T>` primitive:** every module above is a thin specialization of it, and it's public: define your *own* persisted settings (an analytics opt-in, a "hide balances" toggle, ...) with the same ergonomics, no extra plumbing.
 - **`resetAll()` / `resetSession()`:** a factory-reset button and a logout button are different operations. Tag a setting `SettingScope.device` (the default — survives logout) or `SettingScope.session` (cleared on logout), and reset accordingly.
+- **Built on `material_ui`:** no deprecated `package:flutter/material.dart` usage.
 - **No state-management dependency:** Built on Flutter's own `ChangeNotifier` + `ListenableBuilder`/`InheritedNotifier`, so it works whether your app uses Provider, Riverpod, Bloc, or nothing.
 
 ## 🎖 Getting started
 
 ```yaml
 dependencies:
-  flutter_settings_kit: ^0.0.1
+  flutter_settings_kit: ^0.1.0
+  material_ui: ^1.14.0
 ```
+
+Since 0.1.0 the theme module is built on [`material_ui`](https://pub.dev/packages/material_ui), the Material library that replaces the deprecated `package:flutter/material.dart` (Flutter 3.47+). Import Material from `package:material_ui/material_ui.dart` in your app too: the two libraries define separate `ThemeMode`/`ThemeData` types, so a `material_ui` `MaterialApp` only accepts the ones this package returns. Apps still on `package:flutter/material.dart` should stay on `flutter_settings_kit` 0.0.x.
 
 Import only what you need:
 
@@ -66,6 +70,13 @@ import 'package:flutter_settings_kit/flutter_settings_kit.dart'; // everything
 Create your controllers once, wrap your app in the matching `Scope` widgets, and wire `MaterialApp` straight to them:
 
 ```dart
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter_settings_kit/flutter_settings_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'l10n/gen/app_localizations.dart';
+
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
   @override
@@ -93,7 +104,14 @@ class _MyAppState extends State<MyApp> {
         darkTheme: ThemeController.darkTheme(seedColor: Colors.teal),
         locale: _locale.locale,
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        // Not AppLocalizations.localizationsDelegates: gen-l10n still lists the
+        // deprecated flutter_localizations Material/Cupertino delegates there.
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate, // from material_ui
+          GlobalCupertinoLocalizations.delegate, // from cupertino_ui
+          GlobalWidgetsLocalizations.delegate,
+        ],
         home: ThemeScope(
           controller: _theme,
           child: LocaleScope(controller: _locale, child: const HomeScreen()),
@@ -104,6 +122,8 @@ class _MyAppState extends State<MyApp> {
 }
 ```
 
+The translated strings themselves come from Flutter's standard `gen-l10n` (ARB files, `flutter_localizations`, `intl`); `LocaleController` only remembers which language the user picked.
+
 Any descendant can then read (and react to) a controller without prop-drilling:
 
 ```dart
@@ -111,7 +131,7 @@ final theme = ThemeScope.of(context);
 ElevatedButton(onPressed: theme.toggleTheme, child: const Text('Toggle theme'));
 ```
 
-See `/example` for a complete settings screen wiring every module together, including a 7-language `gen-l10n` setup (with RTL via Arabic).
+See the [`example`](https://github.com/henokcheklie/flutter_settings_kit/tree/main/example) app for a complete settings screen wiring every module together, including a 7-language `gen-l10n` setup (with RTL via Arabic).
 
 ### Theme
 
@@ -197,7 +217,7 @@ Tag your own settings `scope: SettingScope.session` if they should clear on logo
 
 ## 🔹 Additional information
 
-- `/example` is a full demo app: theme + seed-color picker, a 7-language dropdown (English, French, Arabic, Amharic, Tigrinya, Afaan Oromo, Somali — proving RTL via Arabic), a text-scale slider, an About section, and a "Log out" / "Reset app" pair demonstrating the `resetSession()` / `resetAll()` distinction.
+- The [`example`](https://github.com/henokcheklie/flutter_settings_kit/tree/main/example) app is a full demo: theme + seed-color picker, a 7-language dropdown (English, French, Arabic, Amharic, Tigrinya, Afaan Oromo, Somali — proving RTL via Arabic), a text-scale slider, an About section, and a "Log out" / "Reset app" pair demonstrating the `resetSession()` / `resetAll()` distinction.
 
 ## 📄 License
 
@@ -216,4 +236,3 @@ This is a private project maintained by Henok Cheklie. Contributions are current
 ## 🐞 Issues and Feedback
 
 Please file issues, bugs, or feature requests in our [issue tracker](https://github.com/henokcheklie/flutter_settings_kit_issue_tracker).
-
